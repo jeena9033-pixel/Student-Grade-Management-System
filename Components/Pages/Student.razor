@@ -1,0 +1,315 @@
+
+@page "/students"
+@using StudentGradeManagementSystem.Models
+@inject StudentGradeManagementSystem.Services.StudentDatabaseService Database
+
+<PageTitle>Students Management</PageTitle>
+
+<div class="dashboard-container">
+
+    <h1>Students Management</h1>
+    <p>Manage student information and academic details.</p>
+
+    <div class="dashboard-section">
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h3>Student List</h3>
+
+            <button type="button"
+                    class="btn btn-primary"
+                    @onclick="OpenAddForm">
+                + Add New Student
+            </button>
+        </div>
+
+        <!-- Search Section -->
+        <div class="d-flex gap-2 mb-3">
+
+            <input class="form-control"
+                   placeholder="Search by name or Student ID..."
+                   @bind="searchInput"
+                   @bind:event="oninput"
+                   @onkeydown="HandleSearchKey" />
+
+            <button type="button"
+                    class="btn btn-primary"
+                    @onclick="SearchStudents">
+                Search
+            </button>
+
+            <button type="button"
+                    class="btn btn-secondary"
+                    @onclick="ClearSearch">
+                Clear
+            </button>
+
+        </div>
+
+        <!-- Search Result Message -->
+        @if (hasSearched)
+        {
+            @if (FilteredStudents.Any())
+            {
+                <p class="text-success mb-3">
+                    @FilteredStudents.Count() student(s) found
+                    for "@searchText".
+                </p>
+            }
+            else
+            {
+                <p class="text-danger mb-3">
+                    No matching students found for "@searchText".
+                </p>
+            }
+        }
+
+        @if (showForm)
+        {
+            <div class="card p-4 mb-4">
+
+                <h4>@(isEditing ? "Edit Student" : "Add New Student")</h4>
+
+                <div class="mb-3">
+                    <label class="form-label">Student ID</label>
+                    <input class="form-control"
+                           @bind="studentForm.StudentId"
+                           disabled="@isEditing" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Full Name</label>
+                    <input class="form-control"
+                           @bind="studentForm.FullName" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <input class="form-control"
+                           type="email"
+                           @bind="studentForm.Email" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Programme</label>
+                    <input class="form-control"
+                           @bind="studentForm.Programme" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Semester</label>
+                    <select class="form-select"
+                            @bind="studentForm.Semester">
+                        <option value="">Select Semester</option>
+                        <option>1st</option>
+                        <option>2nd</option>
+                        <option>3rd</option>
+                        <option>4th</option>
+                        <option>5th</option>
+                        <option>6th</option>
+                        <option>7th</option>
+                        <option>8th</option>
+                    </select>
+                </div>
+
+                <div class="text-danger mb-2">
+                    @errorMessage
+                </div>
+
+                <div class="d-flex gap-3 mt-3">
+
+                    <button class="btn btn-success"
+                            @onclick="SaveStudent">
+                        Save Student
+                    </button>
+
+                    <button class="btn btn-secondary"
+                            @onclick="CancelForm">
+                        Cancel
+                    </button>
+
+                </div>
+
+            </div>
+        }
+
+        <!-- Student Table -->
+        <div class="table-responsive">
+
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Student ID</th>
+                        <th>Full Name</th>
+                        <th>Email</th>
+                        <th>Programme</th>
+                        <th>Semester</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach (var student in FilteredStudents)
+                    {
+                        <tr>
+                            <td>@student.StudentId</td>
+                            <td>@student.FullName</td>
+                            <td>@student.Email</td>
+                            <td>@student.Programme</td>
+                            <td>@student.Semester</td>
+
+                            <td>
+                                <button class="btn btn-warning btn-sm me-1"
+                                        @onclick="() => EditStudent(student)">
+                                    Edit
+                                </button>
+
+                                <button class="btn btn-danger btn-sm"
+                                        @onclick="() => DeleteStudent(student)">
+                                    Delete
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            @if (!FilteredStudents.Any())
+            {
+                <p class="text-danger text-center mt-4">
+                    No students to display.
+                </p>
+            }
+
+        </div>
+
+    </div>
+</div>
+
+@code {
+
+    private List<StudentModel> students = new();
+
+    private StudentModel studentForm = new();
+
+    private string searchInput = "";
+    private string searchText = "";
+    private string errorMessage = "";
+
+    private bool showForm = false;
+    private bool isEditing = false;
+    private bool hasSearched = false;
+
+    private List<StudentModel> FilteredStudents =>
+        students.Where(s =>
+            string.IsNullOrWhiteSpace(searchText) ||
+            (s.FullName ?? "").Contains(
+                searchText,
+                StringComparison.OrdinalIgnoreCase
+            )
+            ||
+            (s.StudentId ?? "").Contains(
+                searchText,
+                StringComparison.OrdinalIgnoreCase
+            )
+        ).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        students = await Database.GetStudentsAsync();
+    }
+
+    private void SearchStudents()
+    {
+        searchText = searchInput.Trim();
+        hasSearched = true;
+    }
+
+    private void ClearSearch()
+    {
+        searchInput = "";
+        searchText = "";
+        hasSearched = false;
+    }
+
+    private void HandleSearchKey(
+        Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            SearchStudents();
+        }
+    }
+
+    private void OpenAddForm()
+    {
+        studentForm = new StudentModel();
+        errorMessage = "";
+        isEditing = false;
+        showForm = true;
+    }
+
+    private async Task SaveStudent()
+    {
+        errorMessage = "";
+
+        if (string.IsNullOrWhiteSpace(studentForm.StudentId) ||
+            string.IsNullOrWhiteSpace(studentForm.FullName))
+        {
+            errorMessage = "Student ID and Full Name are required.";
+            return;
+        }
+
+        studentForm.StudentId = studentForm.StudentId.Trim();
+        studentForm.FullName = studentForm.FullName.Trim();
+
+        if (!isEditing)
+        {
+            var existingStudent = await Database.GetStudentAsync(
+                studentForm.StudentId
+            );
+
+            if (existingStudent != null)
+            {
+                errorMessage = "This Student ID already exists.";
+                return;
+            }
+        }
+
+        await Database.SaveStudentAsync(studentForm);
+
+        students = await Database.GetStudentsAsync();
+
+        studentForm = new StudentModel();
+        showForm = false;
+    }
+
+    private void EditStudent(StudentModel student)
+    {
+        studentForm = new StudentModel
+        {
+            StudentId = student.StudentId,
+            FullName = student.FullName,
+            Email = student.Email,
+            Programme = student.Programme,
+            Semester = student.Semester
+        };
+
+        errorMessage = "";
+        isEditing = true;
+        showForm = true;
+    }
+
+    private async Task DeleteStudent(StudentModel student)
+    {
+        await Database.DeleteStudentAsync(student);
+
+        students = await Database.GetStudentsAsync();
+    }
+
+    private void CancelForm()
+    {
+        showForm = false;
+        errorMessage = "";
+        studentForm = new StudentModel();
+    }
+}

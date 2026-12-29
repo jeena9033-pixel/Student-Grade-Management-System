@@ -1,0 +1,273 @@
+
+@page "/assessments"
+@using StudentGradeManagementSystem.Models
+
+<PageTitle>Assessment Management</PageTitle>
+
+<div class="container-fluid">
+    <h3 class="mb-4">Assessment Management</h3>
+
+    <div class="card p-4 mb-4 shadow-sm">
+        <h5>@(isEditing ? "Update Assessment" : "Add New Assessment")</h5>
+
+        <div class="row g-3 mt-2">
+            <div class="col-md-6">
+                <label class="form-label">Assessment Name</label>
+                <input class="form-control"
+                       @bind="assessmentName"
+                       placeholder="Enter assessment name" />
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">Subject Code</label>
+                <input class="form-control"
+                       @bind="subjectCode"
+                       placeholder="e.g. CS6051" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Assessment Type</label>
+                <select class="form-select" @bind="assessmentType">
+                    <option value="">Select Type</option>
+                    <option>Coursework</option>
+                    <option>Practical Exam</option>
+                    <option>Group Coursework</option>
+                    <option>Unseen Exam</option>
+                </select>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Weighting (%)</label>
+                <input type="number" class="form-control"
+                       @bind="weighting" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Total Marks</label>
+                <input type="number" class="form-control"
+                       @bind="totalMarks" />
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="alert alert-danger mt-3">
+                @errorMessage
+            </div>
+        }
+
+        <div class="mt-3">
+            <button class="btn btn-primary" @onclick="SaveAssessment">
+                @(isEditing ? "Update Assessment" : "Add Assessment")
+            </button>
+
+            <button class="btn btn-secondary ms-2"
+                    @onclick="ClearForm">
+                Clear
+            </button>
+        </div>
+    </div>
+
+    <div class="card p-4 shadow-sm">
+        <h5>Assessment List</h5>
+
+        <div class="row mb-3 mt-2">
+            <div class="col-md-6">
+                <input class="form-control"
+                       @bind="searchText"
+                       @bind:event="oninput"
+                       placeholder="Search assessment or subject code..." />
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-primary" @onclick="SearchAssessments">
+                    Search
+                </button>
+                <button class="btn btn-secondary ms-2" @onclick="ClearSearch">
+                    Clear
+                </button>
+            </div>
+        </div>
+
+        <p>Total Assessments: @filteredAssessments.Count</p>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>Assessment</th>
+                        <th>Subject Code</th>
+                        <th>Type</th>
+                        <th>Weighting</th>
+                        <th>Total Marks</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in filteredAssessments)
+                    {
+                        <tr>
+                            <td>@item.AssessmentName</td>
+                            <td>@item.SubjectCode</td>
+                            <td>@item.AssessmentType</td>
+                            <td>@item.Weighting%</td>
+                            <td>@item.TotalMarks</td>
+                            <td>
+                                <button class="btn btn-sm btn-warning"
+                                        @onclick="() => EditAssessment(item)">
+                                    Edit
+                                </button>
+                                <button class="btn btn-sm btn-danger ms-1"
+                                        @onclick="() => DeleteAssessment(item)">
+                                    Delete
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (filteredAssessments.Count == 0)
+        {
+            <p class="text-muted">No assessments found.</p>
+        }
+    </div>
+</div>
+
+@code {
+    private List<AssessmentModel> assessments = new();
+
+    private string assessmentName = "";
+    private string subjectCode = "";
+    private string assessmentType = "";
+    private int weighting;
+    private int totalMarks;
+
+    private string searchText = "";
+    private string errorMessage = "";
+
+    private bool isEditing = false;
+    private int editingId;
+
+    private List<AssessmentModel> filteredAssessments =>
+        assessments.Where(a =>
+            a.AssessmentName.Contains(searchText,
+                StringComparison.OrdinalIgnoreCase) ||
+            a.SubjectCode.Contains(searchText,
+                StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    private void SaveAssessment()
+    {
+        errorMessage = "";
+
+        if (string.IsNullOrWhiteSpace(assessmentName) ||
+            string.IsNullOrWhiteSpace(subjectCode) ||
+            string.IsNullOrWhiteSpace(assessmentType))
+        {
+            errorMessage = "Please fill in all required fields.";
+            return;
+        }
+
+        if (weighting < 1 || weighting > 100)
+        {
+            errorMessage = "Weighting must be between 1 and 100.";
+            return;
+        }
+
+        if (totalMarks < 1)
+        {
+            errorMessage = "Total marks must be greater than zero.";
+            return;
+        }
+
+        if (!isEditing &&
+            assessments.Any(a =>
+                a.AssessmentName.Equals(assessmentName,
+                    StringComparison.OrdinalIgnoreCase) &&
+                a.SubjectCode.Equals(subjectCode,
+                    StringComparison.OrdinalIgnoreCase)))
+        {
+            errorMessage = "This assessment already exists for this subject.";
+            return;
+        }
+
+        if (isEditing)
+        {
+            var existing = assessments.FirstOrDefault(a => a.Id == editingId);
+
+            if (existing != null)
+            {
+                existing.AssessmentName = assessmentName;
+                existing.SubjectCode = subjectCode;
+                existing.AssessmentType = assessmentType;
+                existing.Weighting = weighting;
+                existing.TotalMarks = totalMarks;
+            }
+        }
+        else
+        {
+            assessments.Add(new AssessmentModel
+            {
+                Id = assessments.Count == 0 ? 1 : assessments.Max(a => a.Id) + 1,
+                AssessmentName = assessmentName,
+                SubjectCode = subjectCode,
+                AssessmentType = assessmentType,
+                Weighting = weighting,
+                TotalMarks = totalMarks
+            });
+        }
+
+        ClearForm();
+    }
+
+    private void EditAssessment(AssessmentModel item)
+    {
+        editingId = item.Id;
+        assessmentName = item.AssessmentName;
+        subjectCode = item.SubjectCode;
+        assessmentType = item.AssessmentType;
+        weighting = item.Weighting;
+        totalMarks = item.TotalMarks;
+        isEditing = true;
+        errorMessage = "";
+    }
+
+    private void DeleteAssessment(AssessmentModel item)
+    {
+        assessments.Remove(item);
+        ClearForm();
+    }
+
+    private void ClearForm()
+    {
+        assessmentName = "";
+        subjectCode = "";
+        assessmentType = "";
+        weighting = 0;
+        totalMarks = 0;
+        isEditing = false;
+        editingId = 0;
+        errorMessage = "";
+    }
+
+    private void SearchAssessments()
+    {
+        // Filter is automatically updated from searchText.
+    }
+
+    private void ClearSearch()
+    {
+        searchText = "";
+    }
+
+    public class AssessmentModel
+    {
+        public int Id { get; set; }
+        public string AssessmentName { get; set; } = "";
+        public string SubjectCode { get; set; } = "";
+        public string AssessmentType { get; set; } = "";
+        public int Weighting { get; set; }
+        public int TotalMarks { get; set; }
+    }
+}
